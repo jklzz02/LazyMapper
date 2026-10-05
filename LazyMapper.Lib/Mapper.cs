@@ -494,7 +494,7 @@ public class Mapper
             var parameterValues = new object?[parameters.Length];
             var sourceProps = sourceType?
                 .GetProperties()
-                .ToLookup(p => p.Name);
+                .ToLookup(p => p.Name, StringComparer.OrdinalIgnoreCase);
 
             for (int i = 0; i < parameters.Length; i++)
             {
