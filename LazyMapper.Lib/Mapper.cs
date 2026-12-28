@@ -206,6 +206,7 @@ public class Mapper
                     continue;
                 }
                 binding.DestinationProperty.SetValue(destination, result);
+                continue;
             }
 
             if (!binding.IsNestedResolution)

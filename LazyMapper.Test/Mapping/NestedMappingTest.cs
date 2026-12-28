@@ -158,6 +158,27 @@ public class NestedMappingTest
     }
 
     [Fact]
+    public void Explicitly_Bound_Collection_Should_Retain_Mapped_Elements()
+    {
+        Mapper mapper = new();
+        mapper.CreateMap<OrderItem, OrderItemDto>();
+        mapper.CreateMap<Order, OrderDto>(profile => profile.Bind(source => source.Items, destination => destination.Items));
+
+        Order source = new()
+        {
+            Items = [new OrderItem { ProductId = 7, ProductName = "Mapped item", Quantity = 2, UnitPrice = 12.5m }]
+        };
+
+        OrderDto result = mapper.Map<OrderDto>(source);
+
+        OrderItemDto mappedItem = Assert.Single(result.Items);
+        Assert.Equal(7, mappedItem.ProductId);
+        Assert.Equal("Mapped item", mappedItem.ProductName);
+        Assert.Equal(2, mappedItem.Quantity);
+        Assert.Equal(12.5m, mappedItem.UnitPrice);
+    }
+
+    [Fact]
     public void Null_Dictionary_Should_Map_To_Null()
     {
         Mapper mapper = BuildMapper();
