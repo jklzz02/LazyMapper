@@ -119,12 +119,27 @@ public class FlatClassesMappingTest
     }
 
     [Fact]
-    public void Map_With_Null_Profile_Should_Throw()
+    public void Map_With_Null_Profile_Should_Fallback_To_Convention_Binding()
     {
-        Customer source = new();
-        Mapper mapper = new();
+        Customer source = new()
+        {
+            FirstName = "John",
+            LastName = "Doe",
+            EmailAddress = "john.doe@example.com",
+            DateOfBirth = DateTime.UtcNow,
+            IsActive = true
+        };
         
-        Assert.Throws<InvalidOperationException>(() => mapper.Map<CustomerDto>(source));
+        Mapper mapper = new();
+        var res = mapper.Map<CustomerDto>(source);
+        
+        Assert.Equal(string.Empty, res.GivenName);
+        Assert.Equal(string.Empty, res.Surname);
+        Assert.Equal(string.Empty, res.Email);
+        
+        Assert.Equal(source.Id, res.Id);
+        Assert.Equal(source.DateOfBirth, res.DateOfBirth);
+        Assert.Equal(source.IsActive, res.IsActive);
     }
     
     [Fact]
