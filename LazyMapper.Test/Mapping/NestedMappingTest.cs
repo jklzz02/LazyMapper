@@ -228,8 +228,10 @@ public class NestedMappingTest
     public void Dictionary_Values_Should_Map_Using_Registered_Profile()
     {
         Mapper mapper = new();
+        
         mapper.CreateMap<DictionaryValue, DictionaryValueDto>(profile =>
             profile.Bind(source => source.Name, destination => destination.DisplayName));
+        
         mapper.CreateMap<DictionaryMappingSource, DictionaryMappingDestination>(profile =>
             profile.Bind(source => source.Values, destination => destination.Values));
 
@@ -366,25 +368,5 @@ public class NestedMappingTest
 
         Assert.True(sw.ElapsedMilliseconds < 100,
             $"Deep tree mapping took too long: {sw.ElapsedMilliseconds}ms");
-    }
-
-    public sealed class DictionaryValue
-    {
-        public string Name { get; set; } = string.Empty;
-    }
-
-    public sealed class DictionaryValueDto
-    {
-        public string DisplayName { get; set; } = string.Empty;
-    }
-
-    public sealed class DictionaryMappingSource
-    {
-        public Dictionary<string, DictionaryValue> Values { get; set; } = [];
-    }
-
-    public sealed class DictionaryMappingDestination
-    {
-        public Dictionary<string, DictionaryValueDto> Values { get; set; } = [];
     }
 }
