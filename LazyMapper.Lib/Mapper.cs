@@ -392,6 +392,44 @@ public class Mapper
 
         var items = CollectionHandler.ExtractCollectionItems(sourceValue, sourceCollectionType);
 
+        Type[]? sourceDictionaryTypes = GetDictionaryTypes(sourceCollectionType);
+        Type[]? destDictionaryTypes = GetDictionaryTypes(destCollectionType);
+        if (sourceDictionaryTypes is not null || destDictionaryTypes is not null)
+        {
+            if (sourceDictionaryTypes is null || destDictionaryTypes is null)
+            {
+                throw new MappingConfigurationException(
+                    $"Cannot map dictionary '{sourceCollectionType.FullName}' to non-dictionary '{destCollectionType.FullName}'."
+                );
+            }
+
+            Type destinationEntryType = typeof(KeyValuePair<,>).MakeGenericType(destDictionaryTypes);
+            PropertyInfo keyProperty = sourceElementType.GetProperty(nameof(KeyValuePair<object, object>.Key))!;
+            PropertyInfo valueProperty = sourceElementType.GetProperty(nameof(KeyValuePair<object, object>.Value))!;
+            var mappedEntries = items.Select(item =>
+            {
+                object? key = keyProperty.GetValue(item.Value);
+                object? value = valueProperty.GetValue(item.Value);
+                object? mappedKey = MapDictionaryValue(
+                    key,
+                    sourceDictionaryTypes[0],
+                    destDictionaryTypes[0],
+                    mapped);
+                object? mappedValue = MapDictionaryValue(
+                    value,
+                    sourceDictionaryTypes[1],
+                    destDictionaryTypes[1],
+                    mapped);
+
+                return Activator.CreateInstance(
+                    destinationEntryType,
+                    new object?[] { mappedKey, mappedValue })!;
+            }).ToList();
+
+            Type dictionaryType = typeof(Dictionary<,>).MakeGenericType(destDictionaryTypes);
+            return CollectionHandler.ReconstructCollection(mappedEntries, destinationEntryType, dictionaryType);
+        }
+
         if (sourceElementType.IsCollection())
         {
             var mappedItems = items
@@ -425,6 +463,56 @@ public class Mapper
         }
 
         return null;
+    }
+
+    private object? MapDictionaryValue(
+        object? value,
+        Type sourceType,
+        Type destinationType,
+        Dictionary<object, object> mapped)
+    {
+        if (value is null)
+        {
+            if (!destinationType.IsValueType || Nullable.GetUnderlyingType(destinationType) is not null)
+            {
+                return null;
+            }
+
+            throw new MappingConfigurationException(
+                $"Cannot map a null dictionary value to '{destinationType.FullName}'."
+            );
+        }
+
+        IMapProfile? profile = GetProfile(sourceType, destinationType);
+        if (profile is not null)
+        {
+            return Map(value, sourceType, destinationType, profile, mapped);
+        }
+
+        if (destinationType.IsAssignableFrom(sourceType))
+        {
+            return value;
+        }
+
+        throw new MappingConfigurationException(
+            $"Cannot map dictionary entry type '{sourceType.FullName}' to '{destinationType.FullName}'. " +
+            "Register a map profile for this mapping."
+        );
+    }
+
+    private static Type[]? GetDictionaryTypes(Type collectionType)
+    {
+        static bool IsDictionaryType(Type type)
+            => type.IsGenericType &&
+               (type.GetGenericTypeDefinition() == typeof(Dictionary<,>) ||
+                type.GetGenericTypeDefinition() == typeof(IDictionary<,>) ||
+                type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>));
+
+        Type? dictionaryType = IsDictionaryType(collectionType)
+            ? collectionType
+            : collectionType.GetInterfaces().FirstOrDefault(IsDictionaryType);
+
+        return dictionaryType?.GetGenericArguments();
     }
     
     

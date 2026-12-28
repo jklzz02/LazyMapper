@@ -225,6 +225,31 @@ public class NestedMappingTest
     }
 
     [Fact]
+    public void Dictionary_Values_Should_Map_Using_Registered_Profile()
+    {
+        Mapper mapper = new();
+        mapper.CreateMap<DictionaryValue, DictionaryValueDto>(profile =>
+            profile.Bind(source => source.Name, destination => destination.DisplayName));
+        mapper.CreateMap<DictionaryMappingSource, DictionaryMappingDestination>(profile =>
+            profile.Bind(source => source.Values, destination => destination.Values));
+
+        DictionaryMappingSource source = new()
+        {
+            Values = new Dictionary<string, DictionaryValue>
+            {
+                ["key"] = new() { Name = "mapped value" }
+            }
+        };
+
+        DictionaryMappingDestination result = mapper.Map<DictionaryMappingDestination>(source);
+
+        KeyValuePair<string, DictionaryValueDto> mappedEntry = Assert.Single(result.Values);
+        Assert.Equal("key", mappedEntry.Key);
+        DictionaryValueDto mappedValue = mappedEntry.Value;
+        Assert.Equal("mapped value", mappedValue.DisplayName);
+    }
+
+    [Fact]
     public void Nested_Collection_Should_Not_Share_Reference_With_Source()
     {
         Mapper mapper = BuildMapper();
@@ -341,5 +366,25 @@ public class NestedMappingTest
 
         Assert.True(sw.ElapsedMilliseconds < 100,
             $"Deep tree mapping took too long: {sw.ElapsedMilliseconds}ms");
+    }
+
+    public sealed class DictionaryValue
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public sealed class DictionaryValueDto
+    {
+        public string DisplayName { get; set; } = string.Empty;
+    }
+
+    public sealed class DictionaryMappingSource
+    {
+        public Dictionary<string, DictionaryValue> Values { get; set; } = [];
+    }
+
+    public sealed class DictionaryMappingDestination
+    {
+        public Dictionary<string, DictionaryValueDto> Values { get; set; } = [];
     }
 }
