@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using LazyMapper.Binding;
 using LazyMapper.Exceptions;
+using LazyMapper.Extensions;
 
 namespace LazyMapper.Profile;
 
@@ -107,11 +108,14 @@ public class MapProfile<TSource, TDestination> : IMapProfile
     {
         ArgumentNullException.ThrowIfNull(sourceMemberSelector);
         ArgumentNullException.ThrowIfNull(destinationMemberSelector);
+
+        var unboxedSource = Unbox(sourceMemberSelector.Body);
+        var unboxedDest = Unbox(destinationMemberSelector.Body);
         
         MapBinding binding = new MapBinding
         {
-            SourceProperty =  ExtractProperty(sourceMemberSelector.Body),
-            DestinationProperty = ExtractProperty(destinationMemberSelector.Body)
+            SourceProperty =  ExtractProperty(unboxedSource),
+            DestinationProperty = ExtractProperty(unboxedDest)
         };   
         
         AddBinding(binding);
@@ -226,6 +230,17 @@ public class MapProfile<TSource, TDestination> : IMapProfile
     {
         ArgumentNullException.ThrowIfNull(binding);
         
+        var sourceIsCollection = binding.SourceProperty.PropertyType.IsCollection();
+        var destinationIsCollection = binding.DestinationProperty.PropertyType.IsCollection();
+
+        if (sourceIsCollection != destinationIsCollection)
+        {
+            throw new MappingConfigurationException(
+                $"Cannot bind '{binding.SourceProperty.DeclaringType?.Name}.{binding.SourceProperty.Name}' " +
+                $"to '{binding.DestinationProperty.DeclaringType?.Name}.{binding.DestinationProperty.Name}': " +
+                $"one is a collection and the other is not.");
+        }
+        
         BindingKey sourceBinderKey = new BindingKey
         { 
             MemberName = binding.SourceProperty.Name,
@@ -284,4 +299,10 @@ public class MapProfile<TSource, TDestination> : IMapProfile
             );
         }
     }
+    
+    private static Expression Unbox(Expression expression)
+        => expression is UnaryExpression { NodeType: ExpressionType.Convert } unary
+           && unary.Type == typeof(object)
+            ? unary.Operand
+            : expression;
 }
