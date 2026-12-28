@@ -1,4 +1,5 @@
 using LazyMapper.Exceptions;
+using LazyMapper.Test.Generators;
 using LazyMapper.TestFixtures.Dto;
 using LazyMapper.TestFixtures.Models;
 
@@ -7,8 +8,9 @@ namespace LazyMapper.Test.Binding;
 public class ProfileBindingTest
 {
 
-    [Fact]
-    public void Explicit_binding_resolver_should_not_be_overwritten_by_convention_binder()
+    [Theory]
+    [MemberData(nameof(ProfileBindingTestGenerator.ExplicitBinding), MemberType = typeof(ProfileBindingTestGenerator))]
+    public void Explicit_binding_resolver_should_not_be_overwritten_by_convention_binder(Category src, CategoryDto dest)
     {
         var mapper = new Mapper();
         mapper.CreateMap<Category, CategoryDto>(profile =>
@@ -17,15 +19,12 @@ public class ProfileBindingTest
             profile.Bind(c => string.Join(", ", c.Products.Select(p => p.Name)), dto => dto.Name);
         });
         
-        var source = new Category
-        {
-            Products = [ new Product() ]
-        };
-        
-        var dest = mapper.Map<CategoryDto>(source);
+        var result = mapper.Map<CategoryDto>(src);
 
-        Assert.Equal(source.Products.Count, dest.Id);
-        Assert.Equal(string.Join(", ", source.Products.Select(p => p.Name)), dest.Name);
+        Assert.Equal(src.Products.Count, dest.Id);
+        Assert.Equal(string.Join(", ", src.Products.Select(p => p.Name)), dest.Name);
+        Assert.Equal(dest.Id, result.Id);
+        Assert.Equal(dest.Name, result.Name);
     }
 
     [Fact]
