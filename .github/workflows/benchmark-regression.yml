@@ -1,0 +1,53 @@
+name: Benchmark regression
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compare-benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check out the PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git worktree add "$RUNNER_TEMP/baseline" "$BASE_SHA"
+      - name: Benchmark the PR base
+        run: >-
+          dotnet run
+          --project "$RUNNER_TEMP/baseline/LazyMapper.Benchmark/LazyMapper.Benchmark.csproj"
+          --configuration Release --
+          --filter '*MappingBenchmarks*'
+          --job short
+          --exporters csv
+          --artifacts "$RUNNER_TEMP/benchmark-base"
+      - name: Benchmark the PR
+        run: >-
+          dotnet run
+          --project LazyMapper.Benchmark/LazyMapper.Benchmark.csproj
+          --configuration Release --
+          --filter '*MappingBenchmarks*'
+          --job short
+          --exporters csv
+          --artifacts "$RUNNER_TEMP/benchmark-pr"
+      - name: Compare benchmark results
+        run: >-
+          python3 .github/scripts/compare-benchmarks.py
+          "$RUNNER_TEMP/benchmark-base/results"
+          "$RUNNER_TEMP/benchmark-pr/results"
