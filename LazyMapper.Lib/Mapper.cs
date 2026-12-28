@@ -42,7 +42,7 @@ public class Mapper
         if (profile == null)
         {
             throw new InvalidOperationException(
-                $"Cannot map '{sourceType.FullName}' to type '{destinationType.FullName}. Please register a map profile for this mapping.'"
+                $"Cannot map '{sourceType.FullName}' to type '{destinationType.FullName}. Please register a map profile.'"
             );
         }
         
