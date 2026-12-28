@@ -38,17 +38,10 @@ public class Mapper
         Type destinationType = typeof(TDestination);
         
         IMapProfile? profile = GetProfile(sourceType, destinationType);
-
-        if (profile == null)
-        {
-            throw new InvalidOperationException(
-                $"Cannot map '{sourceType.FullName}' to type '{destinationType.FullName}. Please register a map profile.'"
-            );
-        }
         
-        profile.InvokeBeforeMap(source);
+        profile?.InvokeBeforeMap(source);
         TDestination result = (TDestination)Map(source, sourceType, destinationType, profile, mapped);
-        profile.InvokeAfterMap(source, result);
+        profile?.InvokeAfterMap(source, result);
         
         return result;
     }
@@ -74,16 +67,9 @@ public class Mapper
         
         IMapProfile? profile = GetProfile<TSource, TDestination>();
         
-        if (profile == null)
-        {
-            throw new InvalidOperationException(
-                $"Cannot map '{sourceType.FullName}' to type '{destinationType.FullName}. Please register a map profile for this mapping.'"
-            );
-        }
-        
-        profile.InvokeBeforeMap(source);
+        profile?.InvokeBeforeMap(source);
         TDestination result = (TDestination)Map(source, sourceType, destinationType, profile, mapped);
-        profile.InvokeAfterMap(source, result);
+        profile?.InvokeAfterMap(source, result);
         
         return result;
     }
@@ -118,7 +104,7 @@ public class Mapper
         object source,
         Type sourceType,
         Type destType,
-        IMapProfile profile,
+        IMapProfile? profile,
         Dictionary<object, object> mappedInstances)
     {
         if (mappedInstances.TryGetValue(source, out var mapped))
@@ -156,7 +142,7 @@ public class Mapper
             .Except(bindings.Select(r => r.DestinationProperty))
             .ToArray();
 
-        if (unmappedProperties.Length == 0)
+        if (unmappedProperties.Length == 0 || profile is null)
         {
             return destination;
         }
